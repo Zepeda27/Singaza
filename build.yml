@@ -41,8 +41,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v1.0-${{ github.run_number }}" AZASing.ipa \
+          gh release create "v2.0-${{ github.run_number }}" AZASing.ipa \
             --repo "${{ github.repository }}" \
-            --title "AZASing ${{ github.run_number }}" \
+            --title "AZASing 2.0 (${{ github.run_number }})" \
             --notes "Compilación ${{ github.run_number }}" \
             --latest
+
