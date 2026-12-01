@@ -1,5 +1,7 @@
 name: Build AZASing
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: macos-26
@@ -19,6 +21,10 @@ jobs:
         run: |
           sed -i '' 's/p12Path, provisionPath, password)/p12Path, provisionPath, password, "", "")/' AZASing/Sources/ZsignEngine.swift
           grep -n "zsign(" AZASing/Sources/ZsignEngine.swift
+      - name: Numero de build
+        run: |
+          sed -i '' 's/CURRENT_PROJECT_VERSION: .*/CURRENT_PROJECT_VERSION: "${{ github.run_number }}"/' AZASing/project.yml
+          grep -n "CURRENT_PROJECT_VERSION" AZASing/project.yml
       - name: Instalar XcodeGen
         run: brew install xcodegen
       - name: Generar proyecto
@@ -38,6 +44,17 @@ jobs:
         with:
           name: AZASing-ipa
           path: AZASing/AZASing.ipa
+      - name: Publicar release
+        working-directory: AZASing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v2.0-${{ github.run_number }}" AZASing.ipa \
+            --repo "${{ github.repository }}" \
+            --title "AZASing 2.0 (${{ github.run_number }})" \
+            --notes "Compilación ${{ github.run_number }}" \
+            --latest
+
 
 
 
