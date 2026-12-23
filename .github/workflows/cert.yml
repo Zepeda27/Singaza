@@ -1,0 +1,48 @@
+name: Renovar certificado de instalación
+
+# El certificado público de *.my.local-ip.co caduca cada ~6 meses.
+# Cada semana se baja el vigente de local-ip.co y, si cambió, se publica public.p12 en la raíz del repo.
+# AZASing lo descarga solo (raw.githubusercontent.com/Zepeda27/Singaza/main/public.p12).
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bajar el certificado vigente
+        run: |
+          mkdir c
+          curl -fsS --max-redirs 3 -o c/server.cert http://local-ip.co/cert/server.cert || curl -fsS --max-redirs 3 -o c/server.cert http://local-ip.co/cert/server.pem
+          curl -fsS --max-redirs 3 -o c/chain.pem http://local-ip.co/cert/chain.pem
+          curl -fsS --max-redirs 3 -o c/server.key http://local-ip.co/cert/server.key
+
+      - name: Comprobar y armar el .p12
+        run: |
+          set -e
+          cd c
+          openssl x509 -in server.cert -noout -subject -dates
+          openssl x509 -in server.cert -noout -checkend 604800 || { echo "El certificado vence en menos de 7 días; no se publica"; exit 1; }
+          [ "$(openssl x509 -in server.cert -noout -modulus | md5sum)" = "$(openssl rsa -in server.key -noout -modulus | md5sum)" ] || { echo "La clave no corresponde al certificado"; exit 1; }
+          openssl verify -untrusted chain.pem server.cert
+          openssl pkcs12 -export -legacy -inkey server.key -in server.cert -certfile chain.pem -name local-ip -passout pass:azasing -out ../new.p12
+
+      - name: Publicar si cambió
+        run: |
+          fp() { openssl pkcs12 -in "$1" -passin pass:azasing -legacy -nokeys 2>/dev/null | openssl x509 -noout -fingerprint -sha256; }
+          if [ -f public.p12 ] && [ "$(fp public.p12)" = "$(fp new.p12)" ]; then
+            echo "Sin cambios"; rm new.p12; exit 0
+          fi
+          mv new.p12 public.p12
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add public.p12
+          git commit -m "Renovar certificado de instalación (local-ip.co)"
+          git push
