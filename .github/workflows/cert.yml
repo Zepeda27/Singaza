@@ -20,9 +20,12 @@ jobs:
       - name: Bajar el certificado vigente
         run: |
           mkdir c
-          curl -fsS --max-redirs 3 -o c/server.cert http://local-ip.co/cert/server.cert || curl -fsS --max-redirs 3 -o c/server.cert http://local-ip.co/cert/server.pem
-          curl -fsS --max-redirs 3 -o c/chain.pem http://local-ip.co/cert/chain.pem
-          curl -fsS --max-redirs 3 -o c/server.key http://local-ip.co/cert/server.key
+          for f in server.pem chain.pem server.key; do
+            echo "== $f"
+            curl -sS -L --max-redirs 5 -D - -o "c/$f" "http://local-ip.co/cert/$f" | head -12 || true
+            head -c 60 "c/$f" | cat -v | head -2; echo
+          done
+          mv c/server.pem c/server.cert
 
       - name: Comprobar y armar el .p12
         run: |
