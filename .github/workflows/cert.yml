@@ -20,12 +20,11 @@ jobs:
       - name: Bajar el certificado vigente
         run: |
           mkdir c
-          for f in server.pem chain.pem server.key; do
-            echo "== $f"
-            curl -sS -L --max-redirs 5 -D - -o "c/$f" "http://local-ip.co/cert/$f" | head -12 || true
-            head -c 60 "c/$f" | cat -v | head -2; echo
-          done
-          mv c/server.pem c/server.cert
+          # local-ip.co redirige http -> https (301): hay que seguir la redirección (-L)
+          curl -fsSL --max-redirs 5 -o c/server.cert https://local-ip.co/cert/server.pem
+          curl -fsSL --max-redirs 5 -o c/chain.pem https://local-ip.co/cert/chain.pem
+          curl -fsSL --max-redirs 5 -o c/server.key https://local-ip.co/cert/server.key
+          head -c 27 c/server.cert; echo
 
       - name: Comprobar y armar el .p12
         run: |
